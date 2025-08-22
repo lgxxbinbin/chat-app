@@ -13,6 +13,8 @@ interface ChatAreaProps {
   messages: ChatMessage[];
   handleSend: () => Promise<void>;
   handleFetchMore?: (messageId: string, old: boolean) => void;
+  hasOlderMessages: boolean;
+  hasNewerMessages: boolean;
 }
 
 const ChatArea: FC<ChatAreaProps> = ({
@@ -23,6 +25,8 @@ const ChatArea: FC<ChatAreaProps> = ({
   messages,
   handleSend,
   handleFetchMore,
+  hasOlderMessages,
+  hasNewerMessages,
 }) => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLUListElement>(null);
@@ -82,13 +86,13 @@ const ChatArea: FC<ChatAreaProps> = ({
   }, [selectedChannel, selectedUser]);
 
   const onFetchMore = (old: boolean) => {
-    if (messages.length > 0) {
+    if (messages.length > 0 && handleFetchMore) {
       isLoadingOlder.current = old;
       const messageId = old
         ? messages[0].messageId.toString()
         : messages[messages.length - 1].messageId.toString();
 
-      handleFetchMore && handleFetchMore(messageId, old);
+      handleFetchMore(messageId, old);
     }
   };
 
@@ -100,11 +104,13 @@ const ChatArea: FC<ChatAreaProps> = ({
         <div className="text-lg font-semibold">{selectedChannel}</div>
       </div>
 
-      <div className="px-6 pt-4 pb-2">
-        <StyledButton onClick={() => onFetchMore(true)}>
-          Load older <ArrowDown className="transform rotate-180" />
-        </StyledButton>
-      </div>
+      {messages.length > 0 && hasOlderMessages && (
+        <div className="px-6 pt-4 pb-2">
+          <StyledButton onClick={() => onFetchMore(true)}>
+            Load older <ArrowDown className="transform rotate-180" />
+          </StyledButton>
+        </div>
+      )}
 
       <ul
         ref={messagesContainerRef}
@@ -183,9 +189,11 @@ const ChatArea: FC<ChatAreaProps> = ({
       </ul>
 
       <div className="px-6 py-4 bg-background flex flex-col gap-2 shrink-0">
-        <StyledButton onClick={() => onFetchMore(false)}>
-          Load newer <ArrowDown />
-        </StyledButton>
+        {messages.length > 0 && hasNewerMessages && (
+          <StyledButton onClick={() => onFetchMore(false)}>
+            Load newer <ArrowDown />
+          </StyledButton>
+        )}
         <textarea
           className="flex-1 border border-gray-400 rounded px-3 py-2 focus:outline-none 
                     focus:ring-2 focus:ring-cyan-500 bg-white"

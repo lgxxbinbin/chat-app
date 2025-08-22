@@ -19,8 +19,14 @@ const ChatContainer = () => {
   const [input, setInput] = useState('');
   const [currentMessages, setCurrentMessages] = useState<ChatMessage[]>([]);
 
-  const [showLoadOldBtn, setShowLoadOldBtn] = useState(false);
-  const [showLoadNewBtn, setShowLoadNewBtn] = useState(false);
+  const [showLoadOldBtn, setShowLoadOldBtn] = useState(true);
+  const [showLoadNewBtn, setShowLoadNewBtn] = useState(true);
+
+  // Reset load more buttons when channel or user changes
+  useEffect(() => {
+    setShowLoadOldBtn(true);
+    setShowLoadNewBtn(true);
+  }, [selectedChannel, selectedUser]);
 
   const channelId = mappingToChannelId[selectedChannel];
 
@@ -41,8 +47,17 @@ const ChatContainer = () => {
         query: FETCH_MORE_MESSAGES,
       });
 
-      if (result.data?.fetchMoreMessages) {
-        const newMessages: ChatMessage[] = result.data.fetchMoreMessages.map((msg: Message) => ({
+      const fetchedMessages = result.data?.fetchMoreMessages || [];
+
+      // Update load more button visibility based on response
+      if (old) {
+        setShowLoadOldBtn(fetchedMessages.length > 0);
+      } else {
+        setShowLoadNewBtn(fetchedMessages.length > 0);
+      }
+
+      if (fetchedMessages.length > 0) {
+        const newMessages: ChatMessage[] = fetchedMessages.map((msg: Message) => ({
           messageId: msg.messageId,
           text: msg.text,
           datetime: msg.datetime,
@@ -141,7 +156,6 @@ const ChatContainer = () => {
         <p>All messages will be deleted at every 00:00 UTC</p>
       </div>
       <div className="flex-1 w-full max-w-5xl bg-background flex items-stretch overflow-hidden">
-        {/* Sidebar */}
         <ChatSidebar
           selectedUser={selectedUser}
           setSelectedUser={setSelectedUser}
@@ -149,7 +163,6 @@ const ChatContainer = () => {
           setSelectedChannel={setSelectedChannel}
         />
 
-        {/* Chat Area */}
         <ChatArea
           input={input}
           messages={currentMessages}
@@ -158,6 +171,8 @@ const ChatContainer = () => {
           selectedUser={selectedUser}
           selectedChannel={selectedChannel}
           handleFetchMore={handleFetchMore}
+          hasOlderMessages={showLoadOldBtn}
+          hasNewerMessages={showLoadNewBtn}
         />
       </div>
     </div>
