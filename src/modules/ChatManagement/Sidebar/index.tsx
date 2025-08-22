@@ -42,7 +42,7 @@ const ChatSidebar: FC<ChatSidebarProps> = ({
           {channels.map((channel) => (
             <button
               key={channel}
-              className={`text-left px-3 py-2 rounded ${
+              className={`cursor-pointer text-left px-3 py-2 rounded ${
                 selectedChannel === channel ? 'bg-blue-100 font-semibold' : 'hover:bg-gray-100'
               }`}
               onClick={() => setSelectedChannel(channel)}

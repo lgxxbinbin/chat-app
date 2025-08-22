@@ -1,6 +1,8 @@
 import StyledButton from '@/components/StyledButton';
 import { ArrowDown, CircleAlert, CircleCheck, Send } from 'lucide-react';
+import { useRef, useEffect } from 'react';
 import type { FC } from 'react';
+import { users } from '@/mocks/chatMock';
 import type { ChatMessage, User } from '@/model';
 
 interface ChatAreaProps {
@@ -9,7 +11,7 @@ interface ChatAreaProps {
   input: string;
   setInput: (input: string) => void;
   messages: ChatMessage[];
-  handleSend: () => void;
+  handleSend: () => Promise<void>;
   handleFetchMore?: (messageId: string, old: boolean) => void;
 }
 
@@ -22,8 +24,66 @@ const ChatArea: FC<ChatAreaProps> = ({
   handleSend,
   handleFetchMore,
 }) => {
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLUListElement>(null);
+  const prevMessagesLengthRef = useRef(messages.length);
+  const isLoadingOlder = useRef(false);
+
+  const scrollToBottom = () => {
+    setTimeout(() => {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+
+      // Double-check scroll position after a brief delay to ensure it reached bottom
+      setTimeout(() => {
+        const container = messagesContainerRef.current;
+        if (container && container.scrollTop + container.clientHeight < container.scrollHeight) {
+          container.scrollTop = container.scrollHeight;
+        }
+      }, 300);
+    }, 100);
+  };
+
+  // Handle scroll behavior for messages changes
+  useEffect(() => {
+    const isUserAtBottom = () => {
+      const container = messagesContainerRef.current;
+      if (container) {
+        return container.scrollHeight - container.scrollTop <= container.clientHeight + 100;
+      }
+      return false;
+    };
+
+    if (messages.length > prevMessagesLengthRef.current) {
+      const container = messagesContainerRef.current;
+      if (container && isLoadingOlder.current) {
+        // When loading older messages, maintain relative scroll position
+        const oldScrollHeight = container.scrollHeight;
+        const oldScrollTop = container.scrollTop;
+        requestAnimationFrame(() => {
+          const newScrollHeight = container.scrollHeight;
+          const scrollDiff = newScrollHeight - oldScrollHeight;
+          container.scrollTop = oldScrollTop + scrollDiff;
+        });
+      } else {
+        // For new messages, scroll to bottom only if it's from current user or user is at bottom
+        const lastMessage = messages[messages.length - 1];
+        if (lastMessage?.userId === selectedUser.userId || isUserAtBottom()) {
+          scrollToBottom();
+        }
+      }
+    }
+    prevMessagesLengthRef.current = messages.length;
+    isLoadingOlder.current = false;
+  }, [messages, selectedUser.userId]);
+
+  useEffect(() => {
+    // Scroll to bottom whenever channel, user changes
+    scrollToBottom();
+  }, [selectedChannel, selectedUser]);
+
   const onFetchMore = (old: boolean) => {
     if (messages.length > 0) {
+      isLoadingOlder.current = old;
       const messageId = old
         ? messages[0].messageId.toString()
         : messages[messages.length - 1].messageId.toString();
@@ -35,20 +95,23 @@ const ChatArea: FC<ChatAreaProps> = ({
   const { userId: selectedUserId } = selectedUser;
 
   return (
-    <div className="flex-1 flex flex-col">
+    <div className="flex-1 flex flex-col overflow-hidden">
       {/* Channel Header */}
-      <div className="border-b border-gray-300 px-6 py-4 flex items-center justify-between">
+      <div className="border-b border-gray-300 px-6 py-4 flex items-center justify-between shrink-0">
         <div className="text-lg font-semibold">{selectedChannel}</div>
         <StyledButton onClick={() => onFetchMore(true)}>
           Load older <ArrowDown className="transform rotate-180" />
         </StyledButton>
       </div>
       {/* Messages */}
-      <ul className="chat-container flex-1 overflow-y-auto px-6 py-4 space-y-4 bg-background">
+      <ul
+        ref={messagesContainerRef}
+        className="chat-container flex-1 overflow-y-auto px-6 py-4 space-y-4 bg-background"
+      >
         {messages.map((msg) => {
           const { messageId, text, time, userId, status } = msg;
-
           const isCurrentUser = userId === selectedUserId;
+          const avatarImg = users.find((user) => user.userId === userId)?.avatarImg;
 
           return (
             <li
@@ -62,9 +125,11 @@ const ChatArea: FC<ChatAreaProps> = ({
                   isCurrentUser ? 'order-3' : 'order-1'
                 }`}
               >
-                <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center text-lg font-bold text-cyan-700 border-2 border-white">
-                  {userId.charAt(0)}
-                </div>
+                <img
+                  src={avatarImg}
+                  alt={userId}
+                  className="w-10 h-10 rounded-full border-2 border-white object-cover"
+                />
                 <p className="text-gray-600 text-tiny">{userId}</p>
               </div>
 
@@ -87,7 +152,6 @@ const ChatArea: FC<ChatAreaProps> = ({
                     border-t-transparent border-b-transparent border-r-white"
                   ></div>
                 )}
-
                 <div className="whitespace-pre-line text-gray-800 text-sm">{text}</div>
               </div>
 
@@ -113,9 +177,10 @@ const ChatArea: FC<ChatAreaProps> = ({
             </li>
           );
         })}
+        <div ref={messagesEndRef} />
       </ul>
 
-      <div className="px-6 py-4 bg-background flex flex-col gap-2">
+      <div className="px-6 py-4 bg-background flex flex-col gap-2 shrink-0">
         <StyledButton onClick={() => onFetchMore(false)}>
           Load newer <ArrowDown />
         </StyledButton>
@@ -126,9 +191,20 @@ const ChatArea: FC<ChatAreaProps> = ({
           rows={5}
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+          onKeyDown={async (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              await handleSend();
+              scrollToBottom();
+            }
+          }}
         />
-        <StyledButton onClick={handleSend}>
+        <StyledButton
+          onClick={async () => {
+            await handleSend();
+            scrollToBottom();
+          }}
+        >
           Send Message <Send />
         </StyledButton>
       </div>

@@ -10,7 +10,7 @@ import {
   type ChatMessage,
   type Message,
 } from '@/model';
-import { generateMessageId } from '@/utils';
+import { generateMessageId, sortMessagesByDatetime } from '@/utils';
 import { users } from '@/mocks/chatMock';
 
 const ChatContainer = () => {
@@ -53,15 +53,29 @@ const ChatContainer = () => {
           userId: msg.userId,
         }));
 
+        const scrollContainer = document.querySelector('.chat-container');
+        const scrollPosition = scrollContainer?.scrollTop;
+        const scrollHeight = scrollContainer?.scrollHeight;
+
         setCurrentMessages((prevMessages) => {
           const allMessages = old
             ? [...newMessages, ...prevMessages]
             : [...prevMessages, ...newMessages];
 
-          return allMessages.sort(
-            (a: ChatMessage, b: ChatMessage) =>
-              new Date(a.datetime).getTime() - new Date(b.datetime).getTime()
-          );
+          // Sort messages by datetime
+          const sortedMessages = sortMessagesByDatetime(allMessages);
+
+          // After state update, restore scroll position for older messages
+          if (old && scrollPosition !== undefined && scrollHeight !== undefined) {
+            requestAnimationFrame(() => {
+              const newScrollHeight = scrollContainer?.scrollHeight;
+              if (newScrollHeight !== undefined && scrollContainer) {
+                scrollContainer.scrollTop = scrollPosition + (newScrollHeight - scrollHeight);
+              }
+            });
+          }
+
+          return sortedMessages;
         });
       }
     } catch (error) {
@@ -71,22 +85,18 @@ const ChatContainer = () => {
 
   useEffect(() => {
     if (data?.fetchLatestMessages) {
-      const messages: ChatMessage[] = data.fetchLatestMessages
-        .map((msg: Message) => ({
-          messageId: msg.messageId,
-          text: msg.text,
-          datetime: msg.datetime,
-          time: new Date(msg.datetime).toLocaleTimeString([], {
-            hour: '2-digit',
-            minute: '2-digit',
-          }),
-          userId: msg.userId,
-        }))
-        .sort(
-          (a: ChatMessage, b: ChatMessage) =>
-            new Date(a.datetime).getTime() - new Date(b.datetime).getTime()
-        );
-      setCurrentMessages(messages);
+      const messages: ChatMessage[] = data.fetchLatestMessages.map((msg: Message) => ({
+        messageId: msg.messageId,
+        text: msg.text,
+        datetime: msg.datetime,
+        time: new Date(msg.datetime).toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+        userId: msg.userId,
+      }));
+      const sortedMessages = sortMessagesByDatetime(messages);
+      setCurrentMessages(sortedMessages);
     }
   }, [data?.fetchLatestMessages]);
 
@@ -115,6 +125,7 @@ const ChatContainer = () => {
       });
 
       setCurrentMessages((prevMessages) => [...prevMessages, { ...newMessage, status: 'sent' }]);
+      return Promise.resolve();
     } catch (error) {
       console.error('Failed to send message:', error);
       setCurrentMessages((prevMessages) => [...prevMessages, { ...newMessage, status: 'error' }]);
@@ -124,15 +135,12 @@ const ChatContainer = () => {
   };
 
   return (
-    <div className="min-h-screen max-w-5xl mx-auto flex flex-col ">
-      <div className="flex flex-col mb-4">
-        <h5 className="text-2xl font-bold mb-2">1 day chat App</h5>
+    <div className="h-screen max-w-5xl mx-auto flex flex-col overflow-hidden">
+      <div className="flex flex-col p-4">
+        <h5 className="text-2xl font-bold">1 day chat App</h5>
         <p>All messages will be deleted at every 00:00 UTC</p>
       </div>
-      <div
-        className="w-full max-w-5xl bg-background  
-            flex items-stretch max-h-screen overflow-hidden"
-      >
+      <div className="flex-1 w-full max-w-5xl bg-background flex items-stretch overflow-hidden">
         {/* Sidebar */}
         <ChatSidebar
           selectedUser={selectedUser}
