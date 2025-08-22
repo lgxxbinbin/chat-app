@@ -177,7 +177,7 @@ const ChatArea: FC<ChatAreaProps> = ({
                 )}
                 {isCurrentUser && status === 'error' && (
                   <>
-                    <CircleAlert />
+                    <CircleAlert color="#b71e3c" />
                     <span className="text-gray-600 text-tiny">Error</span>
                   </>
                 )}

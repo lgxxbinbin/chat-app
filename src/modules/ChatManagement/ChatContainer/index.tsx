@@ -16,7 +16,11 @@ import { users } from '@/mocks/chatMock';
 const ChatContainer = () => {
   const [selectedUser, setSelectedUser] = useState(users[0]);
   const [selectedChannel, setSelectedChannel] = useState<ChannelName>(channels[0]);
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(() => {
+    // Load saved input from localStorage on component mount
+    const savedInput = localStorage.getItem('chatInput');
+    return savedInput || '';
+  });
   const [currentMessages, setCurrentMessages] = useState<ChatMessage[]>([]);
 
   const [showLoadOldBtn, setShowLoadOldBtn] = useState(true);
@@ -26,7 +30,18 @@ const ChatContainer = () => {
   useEffect(() => {
     setShowLoadOldBtn(true);
     setShowLoadNewBtn(true);
+    localStorage.removeItem('chatInput');
+    setInput('');
   }, [selectedChannel, selectedUser]);
+
+  // Save input to localStorage whenever it changes
+  useEffect(() => {
+    if (input) {
+      localStorage.setItem('chatInput', input);
+    } else {
+      localStorage.removeItem('chatInput');
+    }
+  }, [input]);
 
   const channelId = mappingToChannelId[selectedChannel];
 
@@ -145,6 +160,7 @@ const ChatContainer = () => {
       console.error('Failed to send message:', error);
       setCurrentMessages((prevMessages) => [...prevMessages, { ...newMessage, status: 'error' }]);
     } finally {
+      localStorage.removeItem('chatInput'); // Clear saved input after successful send
       setInput('');
     }
   };
