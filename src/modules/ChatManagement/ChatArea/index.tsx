@@ -96,14 +96,16 @@ const ChatArea: FC<ChatAreaProps> = ({
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
-      {/* Channel Header */}
-      <div className="border-b border-gray-300 px-6 py-4 flex items-center justify-between shrink-0">
+      <div className="border-b border-gray-300 px-6 py-4 shrink-0">
         <div className="text-lg font-semibold">{selectedChannel}</div>
+      </div>
+
+      <div className="px-6 pt-4 pb-2">
         <StyledButton onClick={() => onFetchMore(true)}>
           Load older <ArrowDown className="transform rotate-180" />
         </StyledButton>
       </div>
-      {/* Messages */}
+
       <ul
         ref={messagesContainerRef}
         className="chat-container flex-1 overflow-y-auto px-6 py-4 space-y-4 bg-background"
