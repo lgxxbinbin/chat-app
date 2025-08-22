@@ -1,69 +1,126 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import ChatSidebar from '../Sidebar';
 import ChatArea from '../ChatArea';
-import type { ChatMessage } from '@/model';
+import { useMutation, useQuery } from '@apollo/client';
+import { FETCH_LATEST_MESSAGES, FETCH_MORE_MESSAGES, POST_MESSAGE } from '@/graphql/queries';
+import {
+  channels,
+  mappingToChannelId,
+  type ChannelName,
+  type ChatMessage,
+  type Message,
+} from '@/model';
+import { generateMessageId } from '@/utils';
+import { users } from '@/mocks/chatMock';
 
-const users = ['Russell', 'Sam', 'Joyse'];
-const channels = ['General Channel', 'Technology Channel', 'LGTM Channel'];
-
-const initialMessages: ChatMessage[] = [
-  {
-    id: 1,
-    user: 'Russell',
-    text: "Hello, I'm Russell.\nHow can I help you today?",
-    time: '08:55',
-  },
-  {
-    id: 2,
-    user: 'Joyse',
-    text: 'Hi, Russell\nI need more information about Developer Plan.',
-    time: '08:56',
-    status: 'sent',
-  },
-  {
-    id: 3,
-    user: 'Sam',
-    text: 'Are we meeting today?\nProject has been already finished and I have results to show you.',
-    time: '08:57',
-  },
-  {
-    id: 4,
-    user: 'Joyse',
-    text: 'Well I am not sure.\nI have results to show you.',
-    time: '08:59',
-    status: 'sent',
-  },
-  {
-    id: 5,
-    user: 'Joyse',
-    text: 'Hey, can you receive my chat?',
-    time: '09:02',
-    status: 'error',
-  },
-];
-
-const ChatContainer = ({}) => {
+const ChatContainer = () => {
   const [selectedUser, setSelectedUser] = useState(users[0]);
-  const [selectedChannel, setSelectedChannel] = useState(channels[2]);
-  const [messages, setMessages] = useState(initialMessages);
+  const [selectedChannel, setSelectedChannel] = useState<ChannelName>(channels[0]);
   const [input, setInput] = useState('');
+  const [currentMessages, setCurrentMessages] = useState<ChatMessage[]>([]);
 
-  const handleSend = () => {
+  const [showLoadOldBtn, setShowLoadOldBtn] = useState(false);
+  const [showLoadNewBtn, setShowLoadNewBtn] = useState(false);
+
+  const channelId = mappingToChannelId[selectedChannel];
+
+  const { data, fetchMore } = useQuery(FETCH_LATEST_MESSAGES, {
+    variables: { channelId },
+  });
+
+  const [postMessage] = useMutation(POST_MESSAGE);
+
+  const handleFetchMore = async (messageId: string, old: boolean) => {
+    try {
+      const result = await fetchMore({
+        variables: {
+          channelId,
+          messageId,
+          old,
+        },
+        query: FETCH_MORE_MESSAGES,
+      });
+
+      if (result.data?.fetchMoreMessages) {
+        const newMessages: ChatMessage[] = result.data.fetchMoreMessages.map((msg: Message) => ({
+          messageId: msg.messageId,
+          text: msg.text,
+          datetime: msg.datetime,
+          time: new Date(msg.datetime).toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+          userId: msg.userId,
+        }));
+
+        setCurrentMessages((prevMessages) => {
+          const allMessages = old
+            ? [...newMessages, ...prevMessages]
+            : [...prevMessages, ...newMessages];
+
+          return allMessages.sort(
+            (a: ChatMessage, b: ChatMessage) =>
+              new Date(a.datetime).getTime() - new Date(b.datetime).getTime()
+          );
+        });
+      }
+    } catch (error) {
+      console.error('Error fetching more messages:', error);
+    }
+  };
+
+  useEffect(() => {
+    if (data?.fetchLatestMessages) {
+      const messages: ChatMessage[] = data.fetchLatestMessages
+        .map((msg: Message) => ({
+          messageId: msg.messageId,
+          text: msg.text,
+          datetime: msg.datetime,
+          time: new Date(msg.datetime).toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+          userId: msg.userId,
+        }))
+        .sort(
+          (a: ChatMessage, b: ChatMessage) =>
+            new Date(a.datetime).getTime() - new Date(b.datetime).getTime()
+        );
+      setCurrentMessages(messages);
+    }
+  }, [data?.fetchLatestMessages]);
+
+  const handleSend = async () => {
     if (!input.trim()) return;
-    setMessages([
-      ...messages,
-      {
-        id: messages.length + 1,
-        user: selectedUser,
-        text: input,
-        time: new Date().toLocaleTimeString([], {
-          hour: '2-digit',
-          minute: '2-digit',
-        }),
-        status: 'sent',
-      },
-    ]);
-    setInput('');
+
+    const now = new Date();
+    const newMessage: ChatMessage = {
+      messageId: generateMessageId(),
+      text: input,
+      datetime: now.toISOString(),
+      time: now.toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+      userId: selectedUser.userId,
+    };
+
+    try {
+      await postMessage({
+        variables: {
+          channelId,
+          text: input,
+          userId: selectedUser.userId,
+        },
+      });
+
+      setCurrentMessages((prevMessages) => [...prevMessages, { ...newMessage, status: 'sent' }]);
+    } catch (error) {
+      console.error('Failed to send message:', error);
+      setCurrentMessages((prevMessages) => [...prevMessages, { ...newMessage, status: 'error' }]);
+    } finally {
+      setInput('');
+    }
   };
 
   return (
@@ -86,12 +143,13 @@ const ChatContainer = ({}) => {
 
         {/* Chat Area */}
         <ChatArea
-          messages={messages}
           input={input}
+          messages={currentMessages}
           handleSend={handleSend}
           setInput={setInput}
           selectedUser={selectedUser}
           selectedChannel={selectedChannel}
+          handleFetchMore={handleFetchMore}
         />
       </div>
     </div>
