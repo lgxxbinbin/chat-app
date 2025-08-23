@@ -1,5 +1,5 @@
 import StyledButton from '@/components/StyledButton';
-import { ArrowDown, CircleAlert, CircleCheck, Send } from 'lucide-react';
+import { ArrowDown, CircleAlert, CircleCheck, LoaderCircle, Send } from 'lucide-react';
 import { useRef, useEffect } from 'react';
 import type { FC } from 'react';
 import { users } from '@/mocks/chatMock';
@@ -15,6 +15,7 @@ interface ChatAreaProps {
   handleFetchMore?: (messageId: string, old: boolean) => void;
   hasOlderMessages: boolean;
   hasNewerMessages: boolean;
+  isSending: boolean;
 }
 
 const ChatArea: FC<ChatAreaProps> = ({
@@ -27,6 +28,7 @@ const ChatArea: FC<ChatAreaProps> = ({
   handleFetchMore,
   hasOlderMessages,
   hasNewerMessages,
+  isSending,
 }) => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLUListElement>(null);
@@ -214,8 +216,17 @@ const ChatArea: FC<ChatAreaProps> = ({
             await handleSend();
             scrollToBottom();
           }}
+          disabled={isSending}
         >
-          Send Message <Send />
+          {isSending ? (
+            <>
+              Sending <LoaderCircle className="animate-spin" />
+            </>
+          ) : (
+            <>
+              Send Message <Send />
+            </>
+          )}
         </StyledButton>
       </div>
     </div>

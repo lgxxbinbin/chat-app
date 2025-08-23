@@ -49,7 +49,7 @@ const ChatContainer = () => {
     variables: { channelId },
   });
 
-  const [postMessage] = useMutation(POST_MESSAGE);
+  const [postMessage, { loading }] = useMutation(POST_MESSAGE);
 
   const handleFetchMore = async (messageId: string, old: boolean) => {
     try {
@@ -189,6 +189,7 @@ const ChatContainer = () => {
           handleFetchMore={handleFetchMore}
           hasOlderMessages={showLoadOldBtn}
           hasNewerMessages={showLoadNewBtn}
+          isSending={loading}
         />
       </div>
     </div>
