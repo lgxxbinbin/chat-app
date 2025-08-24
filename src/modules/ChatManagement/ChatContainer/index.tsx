@@ -45,7 +45,11 @@ const ChatContainer = () => {
 
   const channelId = mappingToChannelId[selectedChannel];
 
-  const { data, fetchMore } = useQuery(FETCH_LATEST_MESSAGES, {
+  const {
+    data,
+    fetchMore,
+    loading: isLoadingMessages,
+  } = useQuery(FETCH_LATEST_MESSAGES, {
     variables: { channelId },
   });
 
@@ -190,6 +194,7 @@ const ChatContainer = () => {
           hasOlderMessages={showLoadOldBtn}
           hasNewerMessages={showLoadNewBtn}
           isSending={loading}
+          isLoadingMessages={isLoadingMessages}
         />
       </div>
     </div>
