@@ -1,25 +1,25 @@
-export interface Message {
+import type { mappingToChannelId } from '@/constants';
+
+export type Message = {
   messageId: string;
   text: string;
   datetime: string;
   userId: string;
-}
-export interface ChatMessage extends Message {
+};
+
+export type ChatMessage = Message & {
   status?: 'sent' | 'error';
   time: string;
   isError?: boolean;
-}
+};
 
-export const mappingToChannelId = {
-  'General Channel': '1',
-  'Technology Channel': '2',
-  'LGTM Channel': '3',
-} as const;
 export type ChannelName = keyof typeof mappingToChannelId;
-
-export const channels = ['General Channel', 'Technology Channel', 'LGTM Channel'] as const;
 
 export type User = {
   userId: string;
   avatarImg: string;
 };
+
+export type MessageStatusType = 'sent' | 'error';
+export const MESSAGE_STATUS_SENT: MessageStatusType = 'sent';
+export const MESSAGE_STATUS_ERROR: MessageStatusType = 'error';

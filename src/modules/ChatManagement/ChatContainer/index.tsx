@@ -4,44 +4,29 @@ import ChatArea from '../ChatArea';
 import { useMutation, useQuery } from '@apollo/client';
 import { FETCH_LATEST_MESSAGES, FETCH_MORE_MESSAGES, POST_MESSAGE } from '@/graphql/queries';
 import {
-  channels,
-  mappingToChannelId,
+  MESSAGE_STATUS_ERROR,
+  MESSAGE_STATUS_SENT,
   type ChannelName,
   type ChatMessage,
   type Message,
 } from '@/model';
-import { generateMessageId, sortMessagesByDatetime } from '@/utils';
+import { sortMessagesByDatetime } from '@/utils';
+import { createNewMessage, formatMessageTime } from '@/utils/messageUtils';
 import { users } from '@/mocks/chatMock';
+import { channels, KEY_LOCAL_STORAGE, mappingToChannelId } from '@/constants';
 
 const ChatContainer = () => {
   const [selectedUser, setSelectedUser] = useState(users[0]);
   const [selectedChannel, setSelectedChannel] = useState<ChannelName>(channels[0]);
+
   const [input, setInput] = useState(() => {
-    // Load saved input from localStorage on component mount
-    const savedInput = localStorage.getItem('chatInput');
+    const savedInput = localStorage.getItem(KEY_LOCAL_STORAGE.CHAT_INPUT);
     return savedInput || '';
   });
-  const [currentMessages, setCurrentMessages] = useState<ChatMessage[]>([]);
 
+  const [currentMessages, setCurrentMessages] = useState<ChatMessage[]>([]);
   const [showLoadOldBtn, setShowLoadOldBtn] = useState(true);
   const [showLoadNewBtn, setShowLoadNewBtn] = useState(true);
-
-  // Reset load more buttons when channel or user changes
-  useEffect(() => {
-    setShowLoadOldBtn(true);
-    setShowLoadNewBtn(true);
-    localStorage.removeItem('chatInput');
-    setInput('');
-  }, [selectedChannel, selectedUser]);
-
-  // Save input to localStorage whenever it changes
-  useEffect(() => {
-    if (input) {
-      localStorage.setItem('chatInput', input);
-    } else {
-      localStorage.removeItem('chatInput');
-    }
-  }, [input]);
 
   const channelId = mappingToChannelId[selectedChannel];
 
@@ -54,6 +39,28 @@ const ChatContainer = () => {
   });
 
   const [postMessage, { loading }] = useMutation(POST_MESSAGE);
+
+  useEffect(() => {
+    if (input) {
+      localStorage.setItem(KEY_LOCAL_STORAGE.CHAT_INPUT, input);
+    } else {
+      localStorage.removeItem(KEY_LOCAL_STORAGE.CHAT_INPUT);
+    }
+  }, [input]);
+
+  useEffect(() => {
+    if (data?.fetchLatestMessages) {
+      const messages: ChatMessage[] = data.fetchLatestMessages.map((msg: Message) => ({
+        messageId: msg.messageId,
+        text: msg.text,
+        datetime: msg.datetime,
+        time: formatMessageTime(msg.datetime),
+        userId: msg.userId,
+      }));
+      const sortedMessages = sortMessagesByDatetime(messages);
+      setCurrentMessages(sortedMessages);
+    }
+  }, [data?.fetchLatestMessages]);
 
   const handleFetchMore = async (messageId: string, old: boolean) => {
     try {
@@ -80,10 +87,7 @@ const ChatContainer = () => {
           messageId: msg.messageId,
           text: msg.text,
           datetime: msg.datetime,
-          time: new Date(msg.datetime).toLocaleTimeString([], {
-            hour: '2-digit',
-            minute: '2-digit',
-          }),
+          time: formatMessageTime(msg.datetime),
           userId: msg.userId,
         }));
 
@@ -96,7 +100,6 @@ const ChatContainer = () => {
             ? [...newMessages, ...prevMessages]
             : [...prevMessages, ...newMessages];
 
-          // Sort messages by datetime
           const sortedMessages = sortMessagesByDatetime(allMessages);
 
           // After state update, restore scroll position for older messages
@@ -117,37 +120,8 @@ const ChatContainer = () => {
     }
   };
 
-  useEffect(() => {
-    if (data?.fetchLatestMessages) {
-      const messages: ChatMessage[] = data.fetchLatestMessages.map((msg: Message) => ({
-        messageId: msg.messageId,
-        text: msg.text,
-        datetime: msg.datetime,
-        time: new Date(msg.datetime).toLocaleTimeString([], {
-          hour: '2-digit',
-          minute: '2-digit',
-        }),
-        userId: msg.userId,
-      }));
-      const sortedMessages = sortMessagesByDatetime(messages);
-      setCurrentMessages(sortedMessages);
-    }
-  }, [data?.fetchLatestMessages]);
-
   const handleSend = async () => {
     if (!input.trim()) return;
-
-    const now = new Date();
-    const newMessageError: ChatMessage = {
-      messageId: generateMessageId(),
-      text: input,
-      datetime: now.toISOString(),
-      time: now.toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-      userId: selectedUser.userId,
-    };
 
     try {
       const { data } = await postMessage({
@@ -163,22 +137,20 @@ const ChatContainer = () => {
         ...prevMessages,
         {
           ...postMessageData,
-          time: new Date(postMessageData.datetime).toLocaleTimeString([], {
-            hour: '2-digit',
-            minute: '2-digit',
-          }),
-          status: 'sent',
+          time: formatMessageTime(postMessageData.datetime),
+          status: MESSAGE_STATUS_SENT,
         },
       ]);
       return Promise.resolve();
     } catch (error) {
-      console.error('Failed to send message:', error);
+      const newMessageError = createNewMessage(input, selectedUser.userId);
+
       setCurrentMessages((prevMessages) => [
         ...prevMessages,
-        { ...newMessageError, status: 'error' },
+        { ...newMessageError, status: MESSAGE_STATUS_ERROR },
       ]);
     } finally {
-      localStorage.removeItem('chatInput'); // Clear saved input after successful send
+      localStorage.removeItem(KEY_LOCAL_STORAGE.CHAT_INPUT);
       setInput('');
     }
   };
@@ -195,6 +167,9 @@ const ChatContainer = () => {
           setSelectedUser={setSelectedUser}
           selectedChannel={selectedChannel}
           setSelectedChannel={setSelectedChannel}
+          setInput={setInput}
+          setShowLoadOldBtn={setShowLoadOldBtn}
+          setShowLoadNewBtn={setShowLoadNewBtn}
         />
 
         <ChatArea

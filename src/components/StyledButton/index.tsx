@@ -1,4 +1,3 @@
-// components/common/Button.tsx
 import React, { type FC } from 'react';
 
 type StyledButton = {
