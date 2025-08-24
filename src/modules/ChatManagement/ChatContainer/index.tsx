@@ -138,7 +138,7 @@ const ChatContainer = () => {
     if (!input.trim()) return;
 
     const now = new Date();
-    const newMessage: ChatMessage = {
+    const newMessageError: ChatMessage = {
       messageId: generateMessageId(),
       text: input,
       datetime: now.toISOString(),
@@ -150,19 +150,33 @@ const ChatContainer = () => {
     };
 
     try {
-      await postMessage({
+      const { data } = await postMessage({
         variables: {
           channelId,
           text: input,
           userId: selectedUser.userId,
         },
       });
+      const { postMessage: postMessageData } = data || {};
 
-      setCurrentMessages((prevMessages) => [...prevMessages, { ...newMessage, status: 'sent' }]);
+      setCurrentMessages((prevMessages) => [
+        ...prevMessages,
+        {
+          ...postMessageData,
+          time: new Date(postMessageData.datetime).toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+          status: 'sent',
+        },
+      ]);
       return Promise.resolve();
     } catch (error) {
       console.error('Failed to send message:', error);
-      setCurrentMessages((prevMessages) => [...prevMessages, { ...newMessage, status: 'error' }]);
+      setCurrentMessages((prevMessages) => [
+        ...prevMessages,
+        { ...newMessageError, status: 'error' },
+      ]);
     } finally {
       localStorage.removeItem('chatInput'); // Clear saved input after successful send
       setInput('');

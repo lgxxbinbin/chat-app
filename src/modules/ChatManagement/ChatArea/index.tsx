@@ -101,11 +101,27 @@ const ChatArea: FC<ChatAreaProps> = ({
   const onFetchMore = (old: boolean) => {
     if (messages.length > 0 && handleFetchMore) {
       isLoadingOlder.current = old;
-      const messageId = old
-        ? messages[0].messageId.toString()
-        : messages[messages.length - 1].messageId.toString();
+      let messageId;
 
-      handleFetchMore(messageId, old);
+      if (old) {
+        for (let i = 0; i < messages.length; i++) {
+          if (!messages[i].status) {
+            messageId = messages[i].messageId.toString();
+            break;
+          }
+        }
+      } else {
+        for (let i = messages.length - 1; i >= 0; i--) {
+          if (messages[i].status === 'sent' || !messages[i].status) {
+            messageId = messages[i].messageId.toString();
+            break;
+          }
+        }
+      }
+
+      if (messageId) {
+        handleFetchMore(messageId, old);
+      }
     }
   };
 
