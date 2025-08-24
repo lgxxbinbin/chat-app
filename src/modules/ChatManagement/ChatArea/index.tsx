@@ -37,24 +37,10 @@ const ChatArea: FC<ChatAreaProps> = ({
   const prevMessagesLengthRef = useRef(messages.length);
   const isLoadingOlder = useRef(false);
 
-  const scrollToBottom = () => {
-    setTimeout(() => {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-
-      // Double-check scroll position after a brief delay to ensure it reached bottom
-      setTimeout(() => {
-        const container = messagesContainerRef.current;
-        if (container && container.scrollTop + container.clientHeight < container.scrollHeight) {
-          container.scrollTop = container.scrollHeight;
-        }
-      }, 300);
-    }, 100);
-  };
-
-  const isUserAtBottom = () => {
+  const isUserNearBottom = () => {
     const container = messagesContainerRef.current;
     if (container) {
-      return container.scrollHeight - container.scrollTop <= container.clientHeight + 100;
+      return container.scrollHeight - container.scrollTop <= container.clientHeight + 150;
     }
     return false;
   };
@@ -73,10 +59,26 @@ const ChatArea: FC<ChatAreaProps> = ({
           container.scrollTop = oldScrollTop + scrollDiff;
         });
       } else {
-        // For new messages, scroll to bottom only if it's from current user or user is at bottom
         const lastMessage = messages[messages.length - 1];
-        if (lastMessage?.userId === selectedUser.userId || isUserAtBottom()) {
-          scrollToBottom();
+        const isSelfMessage = lastMessage?.userId === selectedUser.userId;
+        const wasNearBottom = isUserNearBottom();
+
+        if (isSelfMessage) {
+          requestAnimationFrame(() => {
+            if (!wasNearBottom) {
+              // If not at bottom, force scroll to bottom
+              container?.scrollTo({
+                top: container.scrollHeight,
+                behavior: 'smooth',
+              });
+            } else {
+              // If at bottom, just update scroll position instantly
+              container?.scrollTo({
+                top: container.scrollHeight,
+                behavior: 'instant',
+              });
+            }
+          });
         }
       }
     }
@@ -84,9 +86,16 @@ const ChatArea: FC<ChatAreaProps> = ({
     isLoadingOlder.current = false;
   }, [messages, selectedUser.userId]);
 
+  // Scroll to bottom on channel/user change
   useEffect(() => {
-    // Scroll to bottom whenever channel, user changes
-    scrollToBottom();
+    const container = messagesContainerRef.current;
+    if (container) {
+      // Use smooth scrolling for channel changes
+      container.scrollTo({
+        top: container.scrollHeight,
+        behavior: 'smooth',
+      });
+    }
   }, [selectedChannel, selectedUser]);
 
   const onFetchMore = (old: boolean) => {
@@ -215,14 +224,12 @@ const ChatArea: FC<ChatAreaProps> = ({
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault();
               await handleSend();
-              scrollToBottom();
             }
           }}
         />
         <StyledButton
           onClick={async () => {
             await handleSend();
-            if (!isUserAtBottom()) scrollToBottom();
           }}
           disabled={isSending}
         >
