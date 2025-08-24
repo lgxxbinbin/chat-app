@@ -1,33 +1,24 @@
-# Chat App
+# Usage
 
-A single-page chat application built with React, Vite, TypeScript, TailwindCSS, and Apollo Client.
+To install all dependencies, run the following command:
 
-## Features
+```
+npm install
+```
 
-- User and channel selection
-- Real-time chat messages
-- Message input and send
-- Responsive UI styled with TailwindCSS
+### Run
 
-## Getting Started
+To run all apps and packages, run the following command:
 
-1. Install dependencies:
-   ```sh
-   npm install
-   ```
-2. Start the development server:
-   ```sh
-   npm run dev
-   ```
+```
+npm run dev
+```
 
-## Stack
+# React + TypeScript + Vite
 
-- React
-- Vite
-- TypeScript
-- TailwindCSS
-- Apollo Client
+This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
----
+Currently, two official plugins are available:
 
-This project was bootstrapped with Vite and customized to match the provided chat UI design.
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
+- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh

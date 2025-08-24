@@ -115,8 +115,8 @@ const ChatContainer = () => {
           return sortedMessages;
         });
       }
-    } catch (error) {
-      console.error('Error fetching more messages:', error);
+    } catch {
+      console.error('Error fetching more messages');
     }
   };
 
